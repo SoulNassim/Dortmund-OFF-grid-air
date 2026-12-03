@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dortmund OFF-Grid Air · Morpheus</title>
+<meta name="theme-color" content="#07080B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07080B;
+    --ink: #F5F5F7;
+    --sub: #9A9AA3;
+    --mut: #5C5C66;
+    --line: rgba(255,255,255,0.08);
+    --fsoc: #10B981;
+    --dect: #F59E0B;
+    --crit: #EF4444;
+    --pop: #A78BFA;
+    --sky: #38BDF8;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  /* ---------- 16:9 stage, scaled to fit ---------- */
+  .deck { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .canvas {
+    width: 1920px; height: 1080px; flex-shrink: 0; position: relative;
+    background: var(--bg); overflow: hidden; transform-origin: center center;
+  }
+  .slide {
+    position: absolute; inset: 0; padding: 120px 140px 140px;
+    opacity: 0; visibility: hidden; transform: scale(1.012);
+    transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.2,1), visibility 0s linear .55s;
+    display: flex; flex-direction: column;
+  }
+  .slide.active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .slide::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+    background: radial-gradient(1200px 700px at 85% 10%, var(--glow, rgba(16,185,129,0.07)), transparent 70%);
+  }
+
+  /* ---------- chrome inside each slide ---------- */
+  .foot {
+    position: absolute; left: 140px; right: 140px; bottom: 56px; z-index: 3;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 18px; color: var(--mut); letter-spacing: .04em;
+  }
+  .foot .brand { display: flex; align-items: center; gap: 14px; }
+  .foot .brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--fsoc); display: inline-block; }
+  .src {
+    position: absolute; left: 140px; right: 140px; bottom: 100px;
+    font-family: var(--mono); font-size: 16px; color: var(--mut); letter-spacing: .02em;
+  }
+
+  /* ---------- type ---------- */
+  .eyebrow {
+    font-family: var(--mono); font-size: 22px; font-weight: 500;
+    letter-spacing: .2em; text-transform: uppercase; color: var(--fsoc);
+    margin-bottom: 36px;
+  }
+  .title { font-size: 92px; font-weight: 700; line-height: 1.04; letter-spacing: -0.035em; max-width: 1560px; }
+  .title .dim { color: var(--mut); }
+  .lede { font-size: 34px; line-height: 1.45; color: var(--sub); font-weight: 400; max-width: 1300px; margin-top: 32px; }
+  .lede b { color: var(--ink); font-weight: 600; }
+  .c-fsoc { color: var(--fsoc); } .c-dect { color: var(--dect); } .c-crit { color: var(--crit); }
+  .c-pop { color: var(--pop); } .c-sky { color: var(--sky); } .c-sub { color: var(--sub); }
+  .glow-crit { text-shadow: 0 0 80px rgba(239,68,68,.45), 0 0 24px rgba(239,68,68,.25); }
+  .glow-fsoc { text-shadow: 0 0 80px rgba(16,185,129,.45), 0 0 24px rgba(16,185,129,.25); }
+  .punch {
+    margin-top: auto; margin-bottom: 30px; padding-top: 30px; border-top: 1px solid var(--line);
+    font-size: 40px; font-weight: 700; letter-spacing: -0.02em;
+  }
+
+  /* ---------- builds (click-to-reveal) ---------- */
+  .b { opacity: 0; transform: translateY(18px); transition: opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1); }
+  .b.in { opacity: 1; transform: none; }
+
+  /* ---------- city slides (title + closing) ---------- */
+  .s-city { justify-content: center; }
+  .s-city canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; }
+  .s-city .shade {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      linear-gradient(90deg, #07080B 0%, rgba(7,8,11,.94) 30%, rgba(7,8,11,.45) 50%, rgba(7,8,11,0) 64%),
+      linear-gradient(0deg, #07080B 0%, rgba(7,8,11,0) 20%),
+      linear-gradient(180deg, rgba(7,8,11,.7) 0%, rgba(7,8,11,0) 16%);
+  }
+  .s-city .rise { position: relative; z-index: 2; }
+  .s-city.active .rise { animation: rise 1.1s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+  .s-city.active canvas { animation: cityIn 2.2s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(36px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes cityIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+  .hud, .s-city .hud {
+    position: absolute; top: 120px; left: 140px; z-index: 2;
+    display: flex; align-items: center; gap: 14px;
+    font-family: var(--mono); font-size: 18px; letter-spacing: .1em; color: var(--sub);
+    border: 1px solid rgba(255,255,255,.12); background: rgba(7,8,11,.55); backdrop-filter: blur(8px);
+    padding: 12px 22px; border-radius: 999px;
+  }
+  .hud i { width: 10px; height: 10px; border-radius: 50%; background: var(--crit); box-shadow: 0 0 12px var(--crit); animation: blink 1.4s infinite; }
+  .hud b { color: var(--ink); font-weight: 600; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .s-city .big { font-size: 168px; font-weight: 800; letter-spacing: -0.05em; line-height: .95; }
+  .s-city .tag { font-size: 40px; color: var(--sub); line-height: 1.35; margin-top: 44px; max-width: 900px; }
+  .s-city .meta { margin-top: 80px; display: flex; gap: 56px; font-family: var(--mono); font-size: 20px; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; }
+  .s-city .meta b { display: block; color: var(--ink); font-weight: 500; margin-top: 8px; letter-spacing: .02em; text-transform: none; font-family: var(--sans); font-size: 26px; }
+  .s-close .rent { font-size: 60px; font-weight: 700; letter-spacing: -0.03em; color: var(--mut); line-height: 1.1; }
+  .s-close .big { font-size: 140px; margin-top: 18px; }
+
+  /* ---------- columns ---------- */
+  .cols { display: grid; gap: 64px; margin-top: auto; margin-bottom: 30px; }
+  .cols.c3 { grid-template-columns: repeat(3, 1fr); }
+  .cols.c4 { grid-template-columns: repeat(4, 1fr); gap: 48px; }
+  .col { border-top: 2px solid var(--line); padding-top: 32px; }
+  .col .n { font-family: var(--mono); font-size: 20px; color: var(--mut); letter-spacing: .1em; text-transform: uppercase; }
+  .col h3 { font-size: 42px; font-weight: 700; letter-spacing: -0.02em; margin: 16px 0 14px; }
+  .col p { font-size: 27px; line-height: 1.5; color: var(--sub); }
+  .col p.lg { font-size: 32px; color: var(--ink); line-height: 1.4; margin-top: 16px; }
+  .col.accent-crit { border-top-color: var(--crit); }
+  .col.accent-dect { border-top-color: var(--dect); }
+  .col.accent-sky  { border-top-color: var(--sky); }
+  .col.accent-pop  { border-top-color: var(--pop); }
+
+  /* ---------- big numbers ---------- */
+  .huge { font-size: 230px; font-weight: 800; letter-spacing: -0.06em; line-height: .9; }
+  .huge-sub { font-size: 54px; font-weight: 600; letter-spacing: -0.025em; margin-top: 26px; }
+
+  /* ---------- KPI grid ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 50px; border-top: 1px solid var(--line); }
+  .kpi { padding: 42px 48px 0 0; }
+  .kpi + .kpi { padding-left: 48px; border-left: 1px solid var(--line); }
+  .kpi .k { font-size: 112px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+  .kpi .v { font-size: 28px; color: var(--ink); margin-top: 20px; font-weight: 600; line-height: 1.35; }
+  .kpi .d { font-size: 23px; color: var(--sub); margin-top: 8px; line-height: 1.45; }
+  .quote { font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+  .quote::before { content: "“"; display: block; font-size: 120px; line-height: .6; color: var(--crit); margin-bottom: 8px; }
+  .quote + .d { margin-top: 20px; }
+
+  /* ---------- pipeline ---------- */
+  .pipe { display: grid; grid-template-columns: 1fr 56px 1fr 56px 1fr 56px 1fr 56px 1fr; align-items: stretch; margin-top: 80px; }
+  .node {
+    border: 1px solid var(--line); border-radius: 22px; padding: 30px 28px; background: rgba(255,255,255,0.02);
+    min-height: 230px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .node .lbl { font-family: var(--mono); font-size: 17px; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); margin-bottom: 14px; }
+  .node h4 { font-size: 34px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; }
+  .node p { font-size: 23px; color: var(--sub); margin-top: 12px; line-height: 1.4; }
+  .node.hl { border-color: rgba(239,68,68,0.55); background: rgba(239,68,68,0.07); }
+  .node.hl .lbl { color: #FCA5A5; }
+  .arrow { display: flex; align-items: center; justify-content: center; font-size: 36px; color: var(--mut); }
+  .road { position: relative; height: 2px; margin: 46px 0 0; background: linear-gradient(90deg, var(--fsoc), var(--crit) 50%, var(--crit) 75%, var(--mut)); opacity: .7; }
+  .road i {
+    position: absolute; top: -6px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 16px #fff; animation: travel 3.4s cubic-bezier(.5,0,.5,1) infinite;
+  }
+  @keyframes travel {
+    0% { left: 0; opacity: 0; } 8% { opacity: 1; }
+    62% { left: 66%; opacity: 1; background: #fff; box-shadow: 0 0 16px #fff; }
+    70% { left: 68%; opacity: 1; background: var(--crit); box-shadow: 0 0 28px var(--crit); }
+    100% { left: 68%; opacity: 0; background: var(--crit); }
+  }
+
+  /* ---------- rented vs owned ---------- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; flex: 1; margin-top: 40px; border-top: 1px solid var(--line); }
+  .duo > div { padding: 40px 64px 0 0; display: flex; flex-direction: column; }
+  .duo > div + div { padding-left: 64px; padding-right: 0; border-left: 1px solid var(--line); }
+  .duo .band { font-family: var(--mono); font-size: 21px; letter-spacing: .14em; text-transform: uppercase; }
+  .duo h3 { font-size: 54px; font-weight: 700; letter-spacing: -0.03em; margin: 12px 0 18px; }
+  .duo h3 .c-sub { font-weight: 400; }
+  .duo p { font-size: 27px; color: var(--sub); line-height: 1.5; }
+  .duo p b { color: var(--ink); font-weight: 600; }
+  .duo svg { width: 100%; height: 230px; display: block; margin-top: 24px; overflow: visible; }
+  .checks { list-style: none; margin-top: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .checks li { font-size: 27px; color: var(--ink); display: flex; gap: 16px; align-items: baseline; }
+  .checks li::before { content: "✓"; font-family: var(--mono); font-weight: 700; color: var(--fsoc); }
+  .checks.dect li::before { color: var(--dect); }
+  .checks li.lim { color: var(--sub); }
+  .checks li.lim::before { content: "!"; color: var(--crit); }
+  .motto { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; text-align: center; color: var(--sub); margin-top: 22px; margin-bottom: 40px; }
+  .motto b { color: var(--ink); font-weight: 700; }
+  .flow { stroke-dasharray: 8 8; animation: flow 1.2s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -16; } }
+
+  /* ---------- QoS bars ---------- */
+  .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 110px; flex: 1; align-items: center; margin-top: 20px; }
+  .bars { display: flex; flex-direction: column; gap: 34px; }
+  .bar-row .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 30px; font-weight: 600; margin-bottom: 14px; }
+  .bar-row .lbl span { font-family: var(--mono); font-size: 21px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+  .track { height: 22px; border-radius: 11px; background: rgba(255,255,255,0.05); overflow: hidden; position: relative; }
+  .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 11px; transition: width 1.1s cubic-bezier(.2,.7,.2,1) .15s; }
+  .bar-row.in .track i { width: var(--w); }
+  .track.cut { background: repeating-linear-gradient(135deg, rgba(239,68,68,0.18) 0 10px, rgba(239,68,68,0.05) 10px 20px); }
+  .callout { font-size: 64px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; }
+  .callout + p { font-size: 28px; color: var(--sub); line-height: 1.5; margin-top: 36px; padding-top: 32px; border-top: 1px solid var(--line); }
+
+  /* ---------- demo ---------- */
+  .s-demo { --glow: rgba(16,185,129,0.12); }
+  .launch {
+    display: inline-flex; align-items: center; gap: 22px; margin-top: 44px; width: fit-content;
+    font-size: 34px; font-weight: 700; letter-spacing: -0.01em; color: #04110C; text-decoration: none;
+    background: var(--fsoc); padding: 24px 46px; border-radius: 999px;
+    box-shadow: 0 0 0 0 rgba(16,185,129,.5); animation: ring 2.4s infinite;
+  }
+  .launch span { font-family: var(--mono); font-size: 22px; font-weight: 500; opacity: .75; }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 70% { box-shadow: 0 0 0 26px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 36px; margin-top: auto; margin-bottom: 40px; }
+  .steps .st { border-top: 3px solid var(--line); padding-top: 24px; }
+  .steps .t { font-family: var(--mono); font-size: 30px; font-weight: 600; }
+  .steps h4 { font-size: 27px; font-weight: 700; margin: 10px 0 8px; letter-spacing: -0.01em; }
+  .steps p { font-size: 21px; color: var(--sub); line-height: 1.45; }
+
+  /* ---------- unknowns ---------- */
+  .facts { display: flex; flex-direction: column; gap: 46px; }
+  .fact .k { font-size: 128px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+  .fact .v { font-size: 27px; color: var(--sub); margin-top: 12px; line-height: 1.4; }
+  .fact-note { font-family: var(--mono); font-size: 19px; color: var(--mut); letter-spacing: .04em; line-height: 1.5; border-top: 1px solid var(--line); padding-top: 22px; }
+  .rows { display: flex; flex-direction: column; gap: 34px; }
+  .row { display: grid; grid-template-columns: 12px 1fr; gap: 30px; align-items: stretch; }
+  .row .bar { border-radius: 6px; }
+  .row h4 { font-size: 34px; font-weight: 700; letter-spacing: -0.015em; }
+  .row .when { font-family: var(--mono); font-size: 18px; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+  .row p { font-size: 24px; color: var(--sub); margin-top: 8px; line-height: 1.45; }
+
+  /* ---------- roadmap ---------- */
+  .first {
+    margin-top: 44px; display: flex; gap: 36px; align-items: center;
+    border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.06); border-radius: 22px; padding: 32px 40px;
+  }
+  .first .tag { font-family: var(--mono); font-size: 18px; letter-spacing: .12em; text-transform: uppercase; color: var(--fsoc); white-space: nowrap; }
+  .first p { font-size: 29px; line-height: 1.45; color: var(--ink); }
+  .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px; margin-top: auto; margin-bottom: 30px; }
+  .tl .step { border-top: 3px solid var(--line); padding-top: 26px; }
+  .tl .t { font-family: var(--mono); font-size: 24px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .tl h4 { font-size: 40px; font-weight: 700; margin: 14px 0 10px; letter-spacing: -0.02em; }
+  .tl p { font-size: 26px; color: var(--sub); line-height: 1.45; }
+
+  /* ---------- team ---------- */
+  .team-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 38px; margin-top: 50px; flex: 1; align-items: stretch; margin-bottom: 34px; }
+  .member-card {
+    border: 1px solid var(--line); border-radius: 26px; padding: 40px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.01) 100%);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .member-card.m-fsoc { border-top: 3px solid var(--fsoc); }
+  .member-card.m-pop  { border-top: 3px solid var(--pop); }
+  .member-card.m-dect { border-top: 3px solid var(--dect); }
+  .member-top { display: flex; align-items: center; gap: 22px; }
+  .avatar {
+    width: 80px; height: 80px; border-radius: 20px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
+  }
+  .m-fsoc .avatar { background: rgba(16,185,129,0.14); color: var(--fsoc); border: 1px solid rgba(16,185,129,0.35); }
+  .m-pop  .avatar { background: rgba(167,139,250,0.14); color: var(--pop); border: 1px solid rgba(167,139,250,0.35); }
+  .m-dect .avatar { background: rgba(245,158,11,0.14); color: var(--dect); border: 1px solid rgba(245,158,11,0.35); }
+  .member-role { font-family: var(--mono); font-size: 17px; letter-spacing: .11em; text-transform: uppercase; margin-bottom: 6px; }
+  .member-name { font-size: 38px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.08; }
+  .member-desc { font-size: 27px; line-height: 1.5; color: var(--sub); margin-top: 32px; }
+  .member-tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .member-tags span {
+    font-family: var(--mono); font-size: 16px; padding: 7px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--ink);
+  }
+
+  /* ---------- presenter overlays (outside the slide canvas) ---------- */
+  .progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--fsoc); transition: width .4s ease; z-index: 30; }
+  .notes {
+    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 140%); z-index: 40;
+    width: min(1100px, 92vw); background: rgba(16,17,22,0.96); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px; padding: 18px 24px; backdrop-filter: blur(12px);
+    font-size: 16px; line-height: 1.55; color: #D4D4D8; transition: transform .35s cubic-bezier(.2,.7,.2,1);
+  }
+  .notes.open { transform: translate(-50%, 0); }
+  .notes .hd { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); margin-bottom: 8px; }
+  .notes .hd b { color: var(--fsoc); font-weight: 600; }
+  .hint {
+    position: fixed; right: 18px; top: 14px; z-index: 30; font-family: var(--mono); font-size: 12px; color: #52525B;
+    transition: opacity .6s ease;
+  }
+  .nav-bar {
+    position: fixed; bottom: 18px; right: 24px; z-index: 35;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16, 17, 22, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    padding: 5px 8px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .nav-btn {
+    appearance: none; border: none; background: transparent; text-decoration: none;
+    color: var(--ink); font-family: var(--mono); font-size: 12px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    transition: background .15s ease, color .15s ease, opacity .15s ease;
+  }
+  .nav-btn:hover { background: rgba(255, 255, 255, 0.1); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; background: transparent; }
+  .nav-btn.go { color: var(--fsoc); }
+  .nav-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.12); }
+  .nav-count {
+    font-family: var(--mono); font-size: 11.5px; color: var(--sub);
+    padding: 0 8px; min-width: 54px; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="deck"><div class="canvas" id="canvas">
+
+  <!-- 1 · TITLE -->
+  <section class="slide s-city" data-notes="Ten Morpheus drones, one control centre, and a city full of buildings and radio. Our question for today is simple: what happens to medical drones when the mobile network goes down? (~15 s)">
+    <canvas class="city"></canvas>
+    <div class="shade"></div>
+    <div class="hud rise" style="--d:1.2s"><i></i><b>LIVE</b> 10 DRONES · LASER + DECT NR+ · NO MOBILE OPERATOR</div>
+    <div class="eyebrow rise" style="--d:.2s">Morpheus Logistik · Internal presentation</div>
+    <div class="big rise" style="--d:.35s">Dortmund<br><span class="c-fsoc glow-fsoc">OFF-Grid</span> Air</div>
+    <div class="tag rise" style="--d:.6s">What happens to medical drones when the mobile network goes down?</div>
+    <div class="meta rise" style="--d:.85s">
+      <div>Event<b>DO-DATA Hackathon 2026</b></div>
+      <div>For<b>Morpheus Logistik</b></div>
+      <div>Team<b>Nassim · Amir · Sami Soultana</b></div>
+    </div>
+  </section>
+
+  <!-- 2 · KYIVSTAR -->
+  <section class="slide" style="--glow: rgba(239,68,68,0.09)" data-notes="This is not a thought experiment. In December 2023, Kyivstar, Ukraine's biggest mobile network, went dark. 24 million people had no phone and no internet for days. The attackers had been inside the company for months, then deleted almost everything in one day. Cash machines stopped, card payments stopped, and some air raid sirens could not be switched on. (~25 s)">
+    <div class="eyebrow c-crit">A real case · December 2023 · Kyivstar, Ukraine’s biggest mobile network</div>
+    <div class="huge c-crit glow-crit">24 million</div>
+    <div class="huge-sub">people without phone and internet, <span class="c-sub">for days.</span></div>
+    <div class="cols c3">
+      <div class="col accent-crit b">
+        <div class="n">01 · The attack</div>
+        <p class="lg">Hackers hid inside the company for months, then deleted almost everything in one day.</p>
+      </div>
+      <div class="col accent-dect b">
+        <div class="n">02 · Money</div>
+        <p class="lg">Cash machines and card payments stopped working.</p>
+      </div>
+      <div class="col accent-pop b">
+        <div class="n">03 · Safety</div>
+        <p class="lg">Some air raid sirens could not be switched on.</p>
+      </div>
+    </div>
+    <div class="src">Reuters, 4 Jan 2024: interview with the SBU head of cyber security · The Record, Dec 2023</div>
+  </section>
+
+  <!-- 3 · THE LESSON -->
+  <section class="slide" style="--glow: rgba(239,68,68,0.07)" data-notes="And this was not a small company. Kyivstar has 3,500 employees. About 40 percent of its infrastructure was destroyed, and recovery cost around 90 million dollars, roughly six weeks of its entire revenue. The CEO said it himself: what they had was not enough. The lesson for us: every connection to a public network is a way in. (~25 s)">
+    <div class="eyebrow">The lesson</div>
+    <div class="title">Not a small company.</div>
+    <div class="lede" style="margin-top:20px">One of Ukraine’s largest, with <b>3,500 employees.</b></div>
+    <div class="kpis">
+      <div class="kpi b"><div class="k c-crit">~40<span style="font-size:64px">%</span></div><div class="v">of its infrastructure destroyed</div></div>
+      <div class="kpi b"><div class="k c-dect">~$90M</div><div class="v">to recover</div><div class="d">About 6 weeks of all the money the company takes in.</div></div>
+      <div class="kpi b"><div class="quote">It turns out that this wasn’t enough.</div><div class="d">Oleksandr Komarov, Kyivstar CEO, on its cyber security, Dec 2023</div></div>
+    </div>
+    <div class="punch">Every connection to a public network <span class="c-crit">is a way in.</span></div>
+    <div class="src">Interfax-Ukraine and NV, Dec 2023 · Reuters, May 2024 · The Record, Jan 2024 · Revenue 2022: about $815 million</div>
+  </section>
+
+  <!-- 4 · IMAGINE TELEKOM -->
+  <section class="slide" style="--glow: rgba(239,68,68,0.12); justify-content:center" data-notes="Pause here. Now imagine this happens to Telekom tomorrow. Every Morpheus drone talks to the control centre over that one network. (~10 s, let it land)">
+    <div class="hud" style="position:relative;top:0;left:0;width:fit-content;margin-bottom:60px"><i></i><b>TELEKOM</b> · NO SERVICE · 0 / 10 DRONES REACHABLE</div>
+    <div class="title" style="font-size:150px;line-height:.98;letter-spacing:-0.05em">Now imagine this<br>happens to <span class="c-crit glow-crit">Telekom</span><br><span class="dim">tomorrow.</span></div>
+    <div class="lede" style="font-size:38px;margin-top:56px">Every Morpheus drone talks to the control centre over <b>that one network.</b></div>
+  </section>
+
+  <!-- 5 · ONE ROAD -->
+  <section class="slide" style="--glow: rgba(239,68,68,0.07)" data-notes="Here is how a command reaches the drone today. The pilots in Dortmund send it over the office internet line into the Telekom network, which finds the right cell tower, which sends it by radio to the drone. Each drone has two SIM cards, but both are Telekom. So there is exactly one road. One problem there, and every drone loses contact at once. (~25 s)">
+    <div class="eyebrow">How a command reaches the drone today</div>
+    <div class="title">Every command takes <span class="c-crit">one road.</span></div>
+    <div class="pipe">
+      <div class="node b"><div class="lbl">01</div><h4>Control centre</h4><p>Pilots in Dortmund</p></div>
+      <div class="arrow">→</div>
+      <div class="node b"><div class="lbl">02</div><h4>Internet</h4><p>Office line</p></div>
+      <div class="arrow">→</div>
+      <div class="node hl b"><div class="lbl">03 · Single point</div><h4>Telekom network</h4><p>Finds the right tower</p></div>
+      <div class="arrow">→</div>
+      <div class="node hl b"><div class="lbl">04</div><h4>Cell tower</h4><p>Sends by radio</p></div>
+      <div class="arrow">→</div>
+      <div class="node b"><div class="lbl">05</div><h4>Drone</h4><p>Two Telekom SIM cards</p></div>
+    </div>
+    <div class="road"><i></i></div>
+    <div class="punch">Both SIM cards use the same network. <span class="c-crit">One problem there, and every drone loses contact at once.</span></div>
+  </section>
+
+  <!-- 6 · NOT JUST HACKERS -->
+  <section class="slide" data-notes="And it doesn't take hackers. A hacker attack is the extreme case; the everyday version is the same problem. An outage in the operator's systems. Planned maintenance on a tower. A power cut, where towers only last as long as their backup batteries. And at 70 metres altitude there are gaps anyway, because mobile networks are built for people on the ground. Every time, the pilot can't see the drone or send it a command. (~25 s)">
+    <div class="eyebrow">Not just hackers</div>
+    <div class="title">A hacker attack is the extreme case. <span class="dim">The everyday version is the same problem.</span></div>
+    <div class="cols c4">
+      <div class="col accent-crit b"><div class="n">01</div><h3>Network outage</h3><p>A fault in the operator’s systems</p></div>
+      <div class="col accent-dect b"><div class="n">02</div><h3>Maintenance</h3><p>Planned work on a tower or the core network</p></div>
+      <div class="col accent-pop b"><div class="n">03</div><h3>Power cut</h3><p>Towers run only as long as backup power lasts</p></div>
+      <div class="col accent-sky b"><div class="n">04</div><h3>Gap at 70 m</h3><p>Mobile networks are built for people on the ground</p></div>
+    </div>
+    <div class="punch" style="margin-top:0">Every time: <span class="c-crit">the pilot can’t see the drone or send it a command.</span></div>
+  </section>
+
+  <!-- 7 · OUR IDEA -->
+  <section class="slide" data-notes="So our idea: stop renting the network, own it. Today Morpheus rents one mobile operator, and every command runs through that one company's towers. Their outage means every drone is cut off at once. Instead, we build a self-healing drone mesh: drones and ground stations relay for each other. If a link breaks, the message takes another path. No mobile operator involved. (~25 s)">
+    <div class="eyebrow">Our idea</div>
+    <div class="title">Stop renting the network. <span class="c-fsoc">Own it.</span></div>
+    <div class="duo">
+      <div>
+        <div class="band c-crit">Today · Rented</div>
+        <h3>One mobile operator</h3>
+        <p>Every command runs through one company’s towers. <b>Their outage: every drone is cut off at once.</b></p>
+        <svg viewBox="0 0 700 230" font-family="JetBrains Mono, monospace">
+          <g stroke="#EF4444" stroke-width="2" stroke-opacity=".55" stroke-dasharray="6 7">
+            <line x1="350" y1="115" x2="90" y2="40"/><line x1="350" y1="115" x2="110" y2="200"/>
+            <line x1="350" y1="115" x2="610" y2="40"/><line x1="350" y1="115" x2="590" y2="200"/>
+            <line x1="350" y1="115" x2="350" y2="10"/>
+          </g>
+          <rect x="322" y="87" width="56" height="56" rx="12" fill="#1A0B0B" stroke="#EF4444" stroke-width="2.5"/>
+          <g stroke="#EF4444" stroke-width="4" stroke-linecap="round"><line x1="338" y1="103" x2="362" y2="127"/><line x1="362" y1="103" x2="338" y2="127"/></g>
+          <text x="350" y="172" fill="#FCA5A5" font-size="15" text-anchor="middle" font-weight="600">OPERATOR DOWN</text>
+          <g fill="#3F3F46"><circle cx="90" cy="40" r="9"/><circle cx="110" cy="200" r="9"/><circle cx="610" cy="40" r="9"/><circle cx="590" cy="200" r="9"/><circle cx="350" cy="10" r="9"/></g>
+        </svg>
+      </div>
+      <div>
+        <div class="band c-fsoc">Our idea · Owned</div>
+        <h3>A self-healing drone mesh</h3>
+        <p>Drones and ground stations relay for each other. A link breaks: the message takes another path. <b>No mobile operator involved.</b></p>
+        <svg viewBox="0 0 700 230" font-family="JetBrains Mono, monospace">
+          <g stroke="#10B981" stroke-width="2.5">
+            <line x1="60" y1="120" x2="200" y2="40"/><line x1="200" y1="40" x2="360" y2="70"/>
+            <line x1="360" y1="70" x2="520" y2="30"/><line x1="520" y1="30" x2="650" y2="110"/>
+            <line x1="60" y1="120" x2="220" y2="190"/><line x1="360" y1="70" x2="500" y2="180"/>
+            <line x1="500" y1="180" x2="650" y2="110"/>
+          </g>
+          <g stroke="#F59E0B" stroke-width="2.5" class="flow"><line x1="220" y1="190" x2="360" y2="70"/><line x1="220" y1="190" x2="500" y2="180"/></g>
+          <line x1="200" y1="40" x2="220" y2="190" stroke="#EF4444" stroke-width="2" stroke-dasharray="4 7" stroke-opacity=".6"/>
+          <g stroke="#EF4444" stroke-width="3.5" stroke-linecap="round"><line x1="201" y1="105" x2="219" y2="123"/><line x1="219" y1="105" x2="201" y2="123"/></g>
+          <g fill="#F5F5F7"><circle cx="200" cy="40" r="8"/><circle cx="360" cy="70" r="8"/><circle cx="520" cy="30" r="8"/><circle cx="650" cy="110" r="8"/><circle cx="220" cy="190" r="8"/><circle cx="500" cy="180" r="8"/></g>
+          <circle cx="60" cy="120" r="12" fill="#07080B" stroke="#10B981" stroke-width="3"/>
+          <text x="60" y="160" fill="#F5F5F7" font-size="15" text-anchor="middle" font-weight="600">HQ</text>
+          <text x="300" y="222" fill="#FDE68A" font-size="15" text-anchor="middle" font-weight="600">REROUTED</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · TWO LINKS -->
+  <section class="slide" data-notes="Every drone has two links of its own. The fast link is a laser, free-space optical communication: data sent with light through the air. Fast enough for live video, and radio jammers can't touch it. Its limit: it needs a clear line of sight, and fog blocks it. The robust link is DECT NR+: your own 5G radio network, no operator, no SIM. It goes around buildings and through fog, and messages hop from drone to drone. Its limit: it's slow, good for commands and position, not video. Laser when the sky is clear, DECT NR+ when it isn't. Same principle as Starlink, where every satellite carries lasers to mesh in space. (~35 s)">
+    <div class="eyebrow">How the mesh talks</div>
+    <div class="title">Every drone has <span class="c-fsoc">two links</span> of its own.</div>
+    <div class="duo">
+      <div>
+        <div class="band c-fsoc">Fast link</div>
+        <h3>Laser <span class="c-sub">FSOC</span></h3>
+        <p>Free-space optical communication: data sent with light through the air.</p>
+        <ul class="checks">
+          <li>Fast enough for live video</li>
+          <li>Radio jammers can’t touch it</li>
+          <li class="lim">Limit: needs a clear line of sight. Fog blocks it.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="band c-dect">Robust link</div>
+        <h3>DECT NR+ <span class="c-sub">1.9 GHz</span></h3>
+        <p>Your own 5G radio network. No operator, no SIM.</p>
+        <ul class="checks dect">
+          <li>Goes around buildings and through fog</li>
+          <li>Messages hop from drone to drone</li>
+          <li class="lim">Limit: slow. Commands and position, not good video.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="motto"><span class="c-fsoc">Laser</span> when the sky is clear. <b><span class="c-dect">DECT NR+</span> when it isn’t.</b></div>
+    <div class="src">Same principle as SpaceX’s Starlink: every satellite carries 3 lasers that link them into a mesh in space (starlink.com).</div>
+  </section>
+
+  <!-- 9 · DECT NR+ -->
+  <section class="slide" style="--glow: rgba(245,158,11,0.09)" data-notes="What is DECT NR+? It's the first 5G standard that works without a mobile operator. It's a mesh: every drone and ground station passes messages on, and if one path fails another is found. And it runs at 1.9 GHz, a licence-free band in Europe: no SIM, no contract, no fees. Same name as the old cordless phones, but a new standard built for data. Honest limit: a few kilometres per hop, and enough speed for control, not video. (~30 s)">
+    <div class="eyebrow c-dect">What DECT NR+ is</div>
+    <div class="title">A network you <span class="c-dect">own</span>, <span class="dim">not one you rent.</span></div>
+    <div class="kpis">
+      <div class="kpi b"><div class="k c-dect">5G</div><div class="d" style="font-size:27px;margin-top:20px">The first 5G standard that works <b style="color:var(--ink)">without a mobile operator.</b></div></div>
+      <div class="kpi b"><div class="k c-dect">Mesh</div><div class="d" style="font-size:27px;margin-top:20px">Every drone and ground station passes messages on. <b style="color:var(--ink)">If one path fails, another is found.</b></div></div>
+      <div class="kpi b"><div class="k c-dect">1.9 <span style="font-size:56px">GHz</span></div><div class="d" style="font-size:27px;margin-top:20px">Licence-free band in Europe: <b style="color:var(--ink)">no SIM, no contract, no fees.</b></div></div>
+    </div>
+    <div class="punch" style="font-size:28px;font-weight:500;color:var(--sub);letter-spacing:0;line-height:1.5">Same name as the old cordless phones, but a new standard built for data. <b style="color:var(--ink)">Honest limit:</b> a few kilometres per hop, and enough speed for control, not video.</div>
+    <div class="src">Standard: ETSI TS 103 636 (DECT-2020 NR), recognised by the ITU as a 5G technology.</div>
+  </section>
+
+  <!-- 10 · JAMMER -->
+  <section class="slide" style="--glow: rgba(239,68,68,0.08)" data-notes="When a jammer hits and the link gets thin, control comes first. Commands to the drone are always kept. Position, battery and status get about a quarter of normal data, relaying about a third, and live video is dropped first. The pilot may lose the picture, never control. And a jammer only works close by: drones outside its range pass messages on for the drones inside. (~30 s)">
+    <div class="eyebrow">When a jammer hits</div>
+    <div class="title">When the link gets thin, <span class="c-fsoc">control comes first.</span></div>
+    <div class="split">
+      <div class="bars">
+        <div class="bar-row b" style="--w:100%"><div class="lbl">Commands to the drone <span class="c-fsoc">Always kept</span></div><div class="track"><i style="background:var(--fsoc);box-shadow:0 0 20px rgba(16,185,129,.5)"></i></div></div>
+        <div class="bar-row b" style="--w:25%"><div class="lbl">Position, battery, status <span class="c-sky">About a quarter</span></div><div class="track"><i style="background:var(--sky)"></i></div></div>
+        <div class="bar-row b" style="--w:33%"><div class="lbl">Drone-to-drone relaying <span class="c-dect">About a third</span></div><div class="track"><i style="background:var(--dect)"></i></div></div>
+        <div class="bar-row b" style="--w:0%"><div class="lbl">Live video <span class="c-crit">Dropped first</span></div><div class="track cut"><i></i></div></div>
+      </div>
+      <div>
+        <div class="callout">The pilot may lose the picture, <span class="c-fsoc">never control.</span></div>
+        <p>A jammer only works close by. Drones outside its range pass messages on for the drones inside.</p>
+      </div>
+    </div>
+    <div class="src">Bars: share of normal data each type gets in the demo’s emergency mode (simulation).</div>
+  </section>
+
+  <!-- 11 · LIVE DEMO -->
+  <section class="slide s-demo" data-notes="Now the demo: 10 drones, one very bad day over Dortmund. We chose the city centre on purpose; tall buildings and lots of radio make it the hardest place for a link. Press Enter or click the button. Narrate along the timeline: jammer at 0:05 and DR-03 climbs; fake GPS at 0:16; fog at 0:25; two relays fail at 0:34; return home at 0:46; all clear at 1:02. (~70 s demo)">
+    <div class="eyebrow">Live demo · Simulation</div>
+    <div class="title" style="font-size:104px">10 drones, one very bad day <span class="dim">over Dortmund.</span></div>
+    <div class="lede" style="font-size:28px;margin-top:24px">We chose the city centre on purpose: tall buildings and lots of radio make it the hardest place for a link.</div>
+    <a class="launch" id="demoLaunch" href="../index.html?demo=1">Start live demo <span>Enter ↵</span></a>
+    <div class="steps">
+      <div class="st" style="border-top-color:var(--crit)"><div class="t c-crit">0:05</div><h4>Jammer on</h4><p>DR-03 loses both links and climbs to 120 m to find a laser line.</p></div>
+      <div class="st" style="border-top-color:var(--sky)"><div class="t c-sky">0:16</div><h4>Fake GPS</h4><p>Drones compare GPS with their own motion sensors and ignore it.</p></div>
+      <div class="st" style="border-top-color:var(--sub)"><div class="t c-sub">0:25</div><h4>Dense fog</h4><p>Long laser beams switch off, DECT NR+ takes over.</p></div>
+      <div class="st" style="border-top-color:var(--dect)"><div class="t c-dect">0:34</div><h4>Two relays fail</h4><p>The network finds new paths by itself.</p></div>
+      <div class="st" style="border-top-color:var(--pop)"><div class="t c-pop">0:46</div><h4>Return home</h4><p>The command still reaches every drone.</p></div>
+      <div class="st" style="border-top-color:var(--fsoc)"><div class="t c-fsoc">1:02</div><h4>All clear</h4><p>The lasers come back.</p></div>
+    </div>
+  </section>
+
+  <!-- 12 · LIMITS -->
+  <section class="slide" data-notes="We want to be honest about what this shows. In our simulation, all 10 drones stayed reachable through jamming, fog and two failures, and the worst case until a cut-off drone was back was about 3.2 seconds. That shows the idea works in principle. What a simulation can't tell us: the real range of DECT NR+ from a drone, which is the most important unknown; whether a laser on a small drone can stay aimed; how a second link fits your flight approval; and your real routes, which run over hills and countryside, not the city centre. (~35 s)">
+    <div class="eyebrow c-dect">Simulation, not measurement</div>
+    <div class="title">What a simulation <span class="dim">can’t tell us.</span></div>
+    <div class="split" style="grid-template-columns: 0.8fr 1.3fr; gap: 100px">
+      <div class="facts">
+        <div class="fact"><div class="k c-fsoc">10/10</div><div class="v">drones reachable through jamming, fog and two failures</div></div>
+        <div class="fact"><div class="k c-pop">~3.2 s</div><div class="v">worst case until a cut-off drone is back</div></div>
+        <div class="fact-note">Both from our simulation. They show the idea works in principle.</div>
+      </div>
+      <div class="rows">
+        <div class="row b"><div class="bar" style="background:var(--crit)"></div><div><div class="when">The most important unknown</div><h4>Real range of DECT NR+ from a drone</h4><p>Our numbers are calculated, not measured.</p></div></div>
+        <div class="row b"><div class="bar" style="background:var(--dect)"></div><div><div class="when">Hardware</div><h4>A laser on a small drone</h4><p>It must stay aimed at a moving target. The 225 g pod is a target, not a finished part.</p></div></div>
+        <div class="row b"><div class="bar" style="background:var(--sky)"></div><div><div class="when">Regulation</div><h4>Approval</h4><p>How a second link fits your flight approval, and how DECT NR+ may be used in the air.</p></div></div>
+        <div class="row b"><div class="bar" style="background:var(--pop)"></div><div><div class="when">Terrain</div><h4>Your real routes</h4><p>We simulated Dortmund city centre. Your routes run over hills and countryside.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 · NEXT -->
+  <section class="slide" data-notes="So what would we do next? The first step is small: one afternoon on one real route. Two DECT NR+ test radios, one on a hospital roof and one on a drone, flown along a Morpheus route, and we measure range and speed for real. After that: months 1 to 3 a test bench with signed, tamper-proof messages; months 4 to 8 the pod on two relay drones in real flight; months 9 to 12 a trial with your fleet, on your routes, with your pilots. (~30 s)">
+    <div class="eyebrow">What we would do next</div>
+    <div class="title">First step:<br><span class="c-fsoc">one afternoon on one real route.</span></div>
+    <div class="first">
+      <div class="tag">Pilot</div>
+      <p>Two DECT NR+ test radios, one on a hospital roof and one on a drone, flown along a Morpheus route. <b>We measure range and speed for real.</b></p>
+    </div>
+    <div class="tl">
+      <div class="step b" style="border-top-color:var(--sky)"><div class="t c-sky">Months 1–3</div><h4>Test bench</h4><p>DECT NR+ radios and signed, tamper-proof messages</p></div>
+      <div class="step b" style="border-top-color:var(--dect)"><div class="t c-dect">Months 4–8</div><h4>Pod on two relay drones</h4><p>Laser + DECT NR+ hardware in real flight</p></div>
+      <div class="step b" style="border-top-color:var(--fsoc)"><div class="t c-fsoc">Months 9–12</div><h4>Trial with the fleet</h4><p>On Morpheus routes, with your pilots</p></div>
+    </div>
+  </section>
+
+  <!-- 14 · TEAM -->
+  <section class="slide" style="--glow: rgba(56,189,248,0.08)" data-notes="We built this in one weekend. Nassim did the aerospace side, the radio and laser links and the 3D view. Ilias Amir did security and backend: the physics engine, message authentication, and jamming and spoofing detection. Sami did the mesh traffic priorities, hardware weight and power, and operations. (~15 s)">
+    <div class="eyebrow">DO-DATA Hackathon 2026</div>
+    <div class="title">Built in <span class="c-fsoc">one weekend</span> by</div>
+    <div class="team-grid">
+      <div class="member-card m-fsoc b">
+        <div>
+          <div class="member-top">
+            <div class="avatar">NS</div>
+            <div><div class="member-role c-fsoc">Aerospace · Links · 3D</div><div class="member-name">Nassim Soultana</div></div>
+          </div>
+          <p class="member-desc">Aerospace, radio and laser links, 3D view.</p>
+        </div>
+        <div class="member-tags"><span>Laser &amp; DECT NR+</span><span>3D Dortmund</span></div>
+      </div>
+      <div class="member-card m-pop b">
+        <div>
+          <div class="member-top">
+            <div class="avatar">IS</div>
+            <div><div class="member-role c-pop">Security · Backend</div><div class="member-name">Ilias Amir Soultana</div></div>
+          </div>
+          <p class="member-desc">Security and backend: physics engine, message authentication, jamming and spoofing detection.</p>
+        </div>
+        <div class="member-tags"><span>Physics engine</span><span>Message auth</span><span>Jam &amp; spoof detection</span></div>
+      </div>
+      <div class="member-card m-dect b">
+        <div>
+          <div class="member-top">
+            <div class="avatar">SS</div>
+            <div><div class="member-role c-dect">Mesh · Operations</div><div class="member-name">Sami Soultana</div></div>
+          </div>
+          <p class="member-desc">Mesh traffic priorities, hardware weight and power, operations.</p>
+        </div>
+        <div class="member-tags"><span>Traffic priorities</span><span>Weight &amp; power</span><span>Operations</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 · CLOSE -->
+  <section class="slide s-city s-close" data-notes="In one sentence: your drones depend on a network you rent. We give them a network you own. Thank you. We'd love to find out with you whether it holds up in the real world. (~15 s)">
+    <canvas class="city"></canvas>
+    <div class="shade"></div>
+    <div class="eyebrow rise" style="--d:.2s">In one sentence</div>
+    <div class="rent rise" style="--d:.35s">Your drones depend on a network you rent.</div>
+    <div class="big rise" style="--d:.7s">We give them a<br>network you <span class="c-fsoc glow-fsoc">own.</span></div>
+    <div class="tag rise" style="--d:1s;font-size:32px">Thank you. We’d love to find out with you whether it holds up in the real world.</div>
+  </section>
+
+</div></div>
+
+<div class="progress" id="progress"></div>
+<div class="hint" id="hint">→ next · ← back · N notes · T timer · F fullscreen</div>
+<div class="nav-bar" id="navBar">
+  <button class="nav-btn" id="btnPrevSlide" title="Previous slide">« Slide</button>
+  <button class="nav-btn" id="btnPrev" title="Back (←)">← Back</button>
+  <span class="nav-count" id="navCount">01 / 15</span>
+  <button class="nav-btn" id="btnNext" title="Next (→ / Space)">Next →</button>
+  <div class="nav-sep"></div>
+  <button class="nav-btn" id="btnNotesToggle" title="Speaker notes (N)">Notes</button>
+  <a class="nav-btn go" href="../index.html" title="Open mission control">Mission control</a>
+</div>
+<div class="notes" id="notes"><div class="hd"><span id="notesIdx">Slide 1</span><b id="timer">00:00</b></div><div id="notesTxt"></div></div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const slides = [...document.querySelectorAll('.slide')];
+  const total = slides.length;
+  const demoIdx = slides.findIndex(s => s.classList.contains('s-demo'));
+  let cur = 0, step = 0;
+
+  const fit = () => {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    canvas.style.transform = `scale(${s})`;
+  };
+  addEventListener('resize', fit); fit();
+
+  slides.forEach((s, i) => {
+    const f = document.createElement('div');
+    f.className = 'foot';
+    f.innerHTML = `<span class="brand"><i></i>Dortmund OFF-Grid Air</span><span>${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}</span>`;
+    s.appendChild(f);
+  });
+
+  const builds = i => [...slides[i].querySelectorAll('.b')];
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+    builds(cur).forEach((el, j) => el.classList.toggle('in', j < step));
+    document.getElementById('progress').style.width = `${((cur + 1) / total) * 100}%`;
+    document.getElementById('notesIdx').textContent = `Slide ${cur + 1} / ${total}`;
+    document.getElementById('notesTxt').textContent = slides[cur].dataset.notes || '';
+    document.getElementById('navCount').textContent = `${String(cur + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+    document.getElementById('btnPrev').disabled = cur === 0 && step === 0;
+    document.getElementById('btnPrevSlide').disabled = cur === 0;
+    document.getElementById('btnNext').disabled = cur === total - 1 && step >= builds(cur).length;
+    history.replaceState(null, '', `#${cur + 1}`);
+  }
+  function go(i, atEnd) {
+    cur = Math.max(0, Math.min(total - 1, i));
+    step = atEnd ? builds(cur).length : 0;
+    render();
+  }
+  function next() {
+    if (step < builds(cur).length) { step++; render(); }
+    else if (cur < total - 1) go(cur + 1);
+  }
+  function prev() {
+    if (step > 0) { step--; render(); }
+    else if (cur > 0) go(cur - 1, true);
+  }
+
+  document.getElementById('btnPrev').onclick = e => { e.stopPropagation(); prev(); };
+  document.getElementById('btnPrevSlide').onclick = e => { e.stopPropagation(); go(cur - 1, true); };
+  document.getElementById('btnNext').onclick = e => { e.stopPropagation(); next(); };
+  document.getElementById('btnNotesToggle').onclick = e => { e.stopPropagation(); document.getElementById('notes').classList.toggle('open'); };
+
+  const timerEl = document.getElementById('timer');
+  let t0 = null, tIv = null;
+  function toggleTimer() {
+    if (tIv) { clearInterval(tIv); tIv = null; timerEl.textContent = '00:00'; timerEl.style.color = ''; return; }
+    t0 = Date.now();
+    tIv = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      timerEl.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      timerEl.style.color = s >= 420 ? '#EF4444' : s >= 300 ? '#F59E0B' : '';
+    }, 250);
+  }
+
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'Enter' && cur === demoIdx) { e.preventDefault(); location.href = document.getElementById('demoLaunch').href; }
+    else if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(k)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(total - 1, true);
+    else if (k.toLowerCase() === 'n') document.getElementById('notes').classList.toggle('open');
+    else if (k.toLowerCase() === 't') toggleTimer();
+    else if (k.toLowerCase() === 'f') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+  });
+  canvas.addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    (e.clientX < innerWidth * 0.25 ? prev : next)();
+  });
+
+  let sx = null;
+  canvas.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 50) { e.preventDefault(); (dx < 0 ? next : prev)(); }
+  });
+
+  setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 4000);
+
+  const h = parseInt(location.hash.slice(1), 10);
+  go(Number.isFinite(h) ? h - 1 : 0);
+})();
+
+/* ---------- title + closing slides: live isometric Dortmund ---------- */
+(() => {
+  const views = [...document.querySelectorAll('canvas.city')].map(cv => ({ cv, c: cv.getContext('2d'), slide: cv.closest('.slide') }));
+  let ctx = views[0].c;
+  const W = 1920, H = 1080;
+  const size = () => {
+    const stage = Math.min(innerWidth / W, innerHeight / H);
+    const r = Math.max(1, Math.min(2, (devicePixelRatio || 1) * stage));
+    for (const v of views) {
+      v.cv.width = Math.round(W * r); v.cv.height = Math.round(H * r);
+      v.c.setTransform(r, 0, 0, r, 0, 0);
+    }
+  };
+  addEventListener('resize', size); size();
+
+  let seed = 20260416;
+  const rnd = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = u => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+
+  const K = 1.05, ZK = 2.6, OX = 1300, OY = 600;
+  const P = (x, y, z = 0) => [OX + (y - x) * 0.866 * K, OY + (x + y) * 0.5 * K - z * ZK];
+
+  const CELL = 78;
+  const LANDMARKS = {
+    '-2,1': { h: 95, name: 'U-TOWER · 95 m', hl: true },
+    '2,-2': { h: 100 }, '3,1': { h: 86 }, '-1,-3': { h: 78 }, '-4,-1': { h: 76 }, '1,3': { h: 74 },
+  };
+  const blds = [];
+  for (let i = -6; i <= 5; i++) for (let j = -6; j <= 5; j++) {
+    const lm = LANDMARKS[`${i},${j}`];
+    const cx = i * CELL + CELL / 2, cy = j * CELL + CELL / 2;
+    if (!lm && (Math.hypot(cx, cy) > 470 || rnd() < 0.14)) continue;
+    const w = lm ? 42 : 44 + rnd() * 20, d = lm ? 42 : 44 + rnd() * 20;
+    blds.push({ x: cx - w / 2, y: cy - d / 2, w, d, h: lm ? lm.h : 14 + rnd() * 16, lm: !!lm, hl: !!(lm && lm.hl), name: lm && lm.name });
+  }
+  blds.sort((a, b) => (a.x + a.w + a.y + a.d) - (b.x + b.w + b.y + b.d));
+  const tall = blds.filter(b => b.lm);
+
+  const hq = { x: 60, y: 170, z: 65 };
+  const JAM = { x: -230, y: 80, core: 150, outer: 420 };
+  const orbiters = [
+    { cx: 0, cy: 0, r: 290, w: 0.05, ph: 0.4, alt: 120, relay: true },
+    { cx: 0, cy: 0, r: 290, w: 0.05, ph: 3.5, alt: 120, relay: true },
+  ];
+  for (let k = 0; k < 7; k++) orbiters.push({
+    cx: (rnd() - 0.5) * 420, cy: (rnd() - 0.5) * 420, r: 70 + rnd() * 90,
+    w: (0.14 + rnd() * 0.12) * (rnd() < 0.5 ? -1 : 1), ph: rnd() * 6.28, alt: 85 + rnd() * 20,
+  });
+  const pop = { x: -260, y: 90, z: 50 };
+
+  const blocked = (a, b) => {
+    for (let s = 1; s < 24; s++) {
+      const t = s / 24, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
+      for (const o of tall) if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.d && z < o.h) return true;
+    }
+    return false;
+  };
+  const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 1.5);
+
+  const poly = (pts, fill, stroke) => {
+    ctx.beginPath();
+    pts.forEach(([x, y, z], i) => { const [sx, sy] = P(x, y, z); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  };
+  const seg = (a, b) => { const [ax, ay] = P(...a), [bx, by] = P(...b); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); };
+  const groundCircle = (cx, cy, r) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2, [sx, sy] = P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0);
+      i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+    }
+    ctx.closePath();
+  };
+
+  function drawGround() {
+    const [gx, gy] = P(0, 0, 0);
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 840);
+    g.addColorStop(0, 'rgba(16,185,129,0.09)'); g.addColorStop(1, 'rgba(16,185,129,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.lineWidth = 1;
+    for (let i = -6; i <= 6; i++) {
+      const v = i * CELL;
+      for (let s = -470; s < 470; s += 40) {
+        const a1 = clamp(0.09 * (1 - Math.hypot(v, s + 20) / 520), 0, 0.09);
+        if (a1 <= 0) continue;
+        ctx.strokeStyle = `rgba(148,163,184,${a1})`;
+        seg([v, s, 0], [v, s + 40, 0]);
+        seg([s, v, 0], [s + 40, v, 0]);
+      }
+    }
+  }
+
+  function drawJammer(t) {
+    const [jx, jy] = P(JAM.x, JAM.y, 0);
+    groundCircle(JAM.x, JAM.y, JAM.outer);
+    const g = ctx.createRadialGradient(jx, jy, 0, jx, jy, 420);
+    g.addColorStop(0, 'rgba(239,68,68,0.20)'); g.addColorStop(1, 'rgba(239,68,68,0.02)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(239,68,68,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    for (const off of [0, 0.5]) {
+      const u = ((t / 2.8) + off) % 1;
+      groundCircle(JAM.x, JAM.y, JAM.outer * u);
+      ctx.strokeStyle = `rgba(239,68,68,${(1 - u) * 0.5})`; ctx.lineWidth = 2; ctx.stroke();
+    }
+    groundCircle(JAM.x, JAM.y, JAM.core);
+    ctx.fillStyle = 'rgba(167,139,250,0.10)'; ctx.fill();
+    ctx.setLineDash([8, 7]); ctx.strokeStyle = 'rgba(167,139,250,0.75)'; ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#EF4444'; ctx.shadowColor = '#EF4444'; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.arc(jx, jy, 5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+
+  function drawBuilding(b) {
+    const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.d, h = b.h;
+    ctx.globalAlpha = clamp(1 - (Math.hypot(x0 + b.w / 2, y0 + b.d / 2) - 260) / 320, 0.35, 1);
+    ctx.lineWidth = b.hl ? 1.6 : 1;
+    const edge = b.hl ? 'rgba(245,158,11,0.8)' : b.lm ? 'rgba(56,189,248,0.32)' : 'rgba(148,163,184,0.14)';
+    poly([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]], b.hl ? '#1E1609' : b.lm ? '#0E1420' : '#0A0E15', edge);
+    poly([[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]], b.hl ? '#2A1E0B' : b.lm ? '#131A27' : '#10151F', edge);
+    if (b.lm) {
+      ctx.strokeStyle = b.hl ? 'rgba(251,191,36,0.22)' : 'rgba(148,163,184,0.08)'; ctx.lineWidth = 1;
+      for (let z = 8; z < h - 3; z += 7) { seg([x1, y0, z], [x1, y1, z]); seg([x0, y1, z], [x1, y1, z]); }
+    }
+    ctx.lineWidth = b.hl ? 1.6 : 1;
+    poly([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]], b.hl ? '#3D2C0F' : b.lm ? '#1B2434' : '#171D2A', edge);
+    ctx.globalAlpha = 1;
+    if (b.hl) {
+      const [tx, ty] = P(x0 + b.w / 2, y0 + b.d / 2, h + 14);
+      ctx.font = '600 17px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#FBBF24'; ctx.fillText(b.name, tx, ty);
+    }
+  }
+
+  function drawLink(a, b, dect, t, key) {
+    const [ax, ay] = P(a.x, a.y, a.z), [bx, by] = P(b.x, b.y, b.z);
+    ctx.save();
+    if (dect) {
+      ctx.strokeStyle = 'rgba(245,158,11,0.8)'; ctx.lineWidth = 1.8;
+      ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 34;
+      ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 8;
+    } else {
+      ctx.strokeStyle = 'rgba(16,185,129,0.85)'; ctx.lineWidth = 2.2;
+      ctx.shadowColor = '#10B981'; ctx.shadowBlur = 14;
+    }
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.setLineDash([]);
+    let hsh = 0; for (const ch of key) hsh = (hsh * 31 + ch.charCodeAt(0)) % 997;
+    ctx.fillStyle = dect ? '#FDE68A' : '#D1FAE5';
+    for (const off of [0, 0.5]) {
+      const u = (t * (dect ? 0.25 : 0.55) + off + hsh / 997) % 1;
+      ctx.beginPath(); ctx.arc(ax + (bx - ax) * u, ay + (by - ay) * u, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawDrone(d, col, big) {
+    const [gx, gy] = P(d.x, d.y, 0), [x, y] = P(d.x, d.y, d.z);
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(gx, gy, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, big ? 13 : 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = col; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    for (const d of orbiters) {
+      const a = d.ph + d.w * t;
+      d.x = d.cx + Math.cos(a) * d.r; d.y = d.cy + Math.sin(a) * d.r * 0.8;
+      d.z = d.alt + Math.sin(t * 0.6 + d.ph) * 2;
+    }
+    const c = t % 10;
+    let phase;
+    if (c < 2.5) { pop.z = 50; phase = 'iso'; }
+    else if (c < 5.6) { pop.z = 50 + 75 * ease((c - 2.5) / 3.1); phase = 'climb'; }
+    else if (c < 8.6) { pop.z = 125; phase = 'up'; }
+    else { pop.z = 125 - 75 * ease((c - 8.6) / 1.4); phase = 'down'; }
+
+    drawGround();
+    drawJammer(t);
+    for (const b of blds) drawBuilding(b);
+
+    const nodes = [hq, ...orbiters];
+    const seen = new Set();
+    for (let i = 1; i < nodes.length; i++) {
+      const a = nodes[i];
+      const near = nodes.map((b, j) => ({ b, j, dd: d3(a, b) })).filter(o => o.j !== i && o.dd < 520).sort((p, q) => p.dd - q.dd).slice(0, 2);
+      for (const { b, j } of near) {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        drawLink(a, b, blocked(a, b), t, key);
+      }
+    }
+    if (pop.z > 96) {
+      drawLink(pop, hq, false, t, 'pop-hq');
+      const relay = orbiters.filter(o => o.relay).sort((p, q) => d3(pop, p) - d3(pop, q))[0];
+      drawLink(pop, relay, false, t, 'pop-relay');
+    }
+
+    const [hx, hy] = P(hq.x, hq.y, hq.z), [hgx, hgy] = P(hq.x, hq.y, 0);
+    ctx.strokeStyle = 'rgba(16,185,129,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(hgx, hgy); ctx.lineTo(hx, hy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#07080B'; ctx.strokeStyle = '#10B981'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(hx, hy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '600 17px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#F5F5F7';
+    ctx.fillText('HQ', hx, hy - 22);
+
+    for (const d of orbiters) drawDrone(d, d.relay ? '#10B981' : '#A1A1AA', d.relay);
+
+    const [px, py] = P(pop.x, pop.y, pop.z), [p0x, p0y] = P(pop.x, pop.y, 50);
+    if (phase === 'climb' || phase === 'up') {
+      const g = ctx.createLinearGradient(p0x, p0y, px, py);
+      g.addColorStop(0, 'rgba(167,139,250,0)'); g.addColorStop(1, 'rgba(167,139,250,0.9)');
+      ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p0x, p0y); ctx.lineTo(px, py); ctx.stroke();
+    }
+    if (phase === 'iso' || phase === 'climb') {
+      const u = (t * 1.2) % 1;
+      ctx.strokeStyle = `rgba(167,139,250,${1 - u})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, 12 + u * 22, 0, Math.PI * 2); ctx.stroke();
+    }
+    const popCol = pop.z > 96 ? '#10B981' : '#A78BFA';
+    drawDrone(pop, popCol, true);
+    ctx.textAlign = 'left';
+    ctx.font = '600 18px "JetBrains Mono", monospace'; ctx.fillStyle = '#F5F5F7';
+    ctx.fillText(`DR-03 · ${pop.z.toFixed(0)} m`, px + 24, py - 4);
+    const status = phase === 'iso' ? 'CUT OFF · CLIMBING SOON' : phase === 'climb' ? (pop.z < 96 ? '↑ CLIMBING FOR A LASER LINE' : '↑ ROOF CLEARED') : phase === 'up' ? 'LASER LINK BACK' : '';
+    if (status) {
+      ctx.font = '600 15px "JetBrains Mono", monospace';
+      ctx.fillStyle = pop.z > 96 ? '#34D399' : '#C4B5FD';
+      ctx.fillText(status, px + 24, py + 18);
+    }
+  }
+
+  const loop = now => {
+    requestAnimationFrame(loop);
+    const v = views.find(v => v.slide.classList.contains('active'));
+    if (v) { ctx = v.c; draw(now / 1000); }
+  };
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
