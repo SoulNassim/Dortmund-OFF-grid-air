@@ -174,7 +174,6 @@
   .node h4 { font-size: 32px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
   .node p { font-size: 22px; color: var(--sub); margin-top: 12px; line-height: 1.45; }
   .node.hl { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.06); }
-  .node.llm { border-color: rgba(167,139,250,0.5); background: rgba(167,139,250,0.06); }
   .arrow { text-align: center; font-size: 40px; color: var(--mut); }
   .divider { height: 2px; background: linear-gradient(90deg, transparent, var(--line), transparent); margin: 70px 0 0; position: relative; }
   .divider span {
@@ -569,24 +568,8 @@
     </div>
   </section>
 
-  <!-- 8 · CONTRASTIVE DETECTOR & OFFLINE HQ CO-PILOT -->
-  <section class="slide" style="--glow: rgba(56,189,248,0.08)" data-notes="How do smart attackers bypass standard detectors? They turn the jammer up slowly like a dimmer switch. A rolling 4-second window stays blind for 9.5 seconds (130 m of blind flight). Our Contrastive Detector freezes a 4-sensor takeoff photo and catches the slow ramp at 0.0 seconds. When Jamming + Spoofing hit together, it flags yellow UNEXPLAINED, our offline HQ LLM briefs the operator in 2 plain sentences, and [✓ Confirm Threat] shares a 16-byte fingerprint turning all 10 drones Blue. (~30 s)">
-    <div class="eyebrow" style="color:var(--sky)">Contrastive Detector &amp; Offline HQ Co-Pilot</div>
-    <div class="title">Catch the dimmer-switch attack <span class="c-sky">at 0.0 s.</span></div>
-    <div class="versus">
-      <div class="b"><div class="who">Rolling 4 s window (blind 130 m)</div><div class="num c-sub">9.5<small>s</small></div></div>
-      <div class="vs b">vs</div>
-      <div class="b"><div class="who" style="color:var(--sky)">Frozen takeoff photo (4 sensors)</div><div class="num c-sky">0.0<small>s</small></div></div>
-    </div>
-    <div class="minor">
-      <div class="b"><b style="color:var(--dect)">Yellow UNEXPLAINED</b>🎯 Coordinated RF+GNSS: honest when a combined attack fits no known label.</div>
-      <div class="b"><b style="color:var(--pop)">Offline HQ LLM Co-Pilot</b>Never flies the drone — writes a 2-sentence briefing &amp; CRIT ticket at HQ.</div>
-      <div class="b"><b style="color:var(--sky)">✓ Confirm → Blue</b>Broadcasts 16-byte fingerprint across all 10 drones in one click.</div>
-    </div>
-  </section>
-
-  <!-- 9 · LIVE DEMO -->
-  <section class="slide s-demo" data-notes="Now we open Mission Control and walk left to right: 1) Left Sidebar: 10 drones & 2 channels (FSOC Laser + Private DECT NR+). 2) Center 3D Map: Jamming + GPS Spoofing around the U-Tower (3 circles + DR-03 Pop-Up in 3.2 s). 3) Right Top: 100% Reachability & Video Shedding (0% video so C2 stays 100%). 4) Right Bottom: Ramp Jammer (0.0s vs 9.5s), Coordinated RF+GNSS (Yellow UNEXPLAINED), and LLM Co-Pilot + Confirm Threat (16-byte fingerprint -> BLUE). (~2 min)">
+  <!-- 8 · LIVE DEMO -->
+  <section class="slide s-demo" data-notes="Now we open Mission Control and walk left to right: 1) Left Sidebar: 10 drones & 2 channels (FSOC Laser + Private DECT NR+). 2) Center 3D Map: Jamming + GPS Spoofing around the U-Tower (3 circles + DR-03 Pop-Up in 3.2 s). 3) Right: 100% Reachability & Video Shedding (0% video so C2 stays 100%). 4) Bottom dock: Jamming, GPS spoofing, node failure, return home. (~2 min)">
     <div class="eyebrow">Live demo · Left-to-Right Walkthrough</div>
     <div class="title" style="font-size:120px">Let's break it. <span class="c-fsoc">Live.</span></div>
     <a class="launch" href="index.html">Open mission control <span>→ index.html</span></a>
@@ -594,7 +577,7 @@
       <div class="st"><div class="n">01 · LEFT</div><h4>10 Drones &amp; 2 Channels</h4><p>Private sky mesh (<span class="key">10.41.0.x</span>). Green FSOC Laser (1 Gbps) + Orange DECT NR+ relay.</p></div>
       <div class="st"><div class="n">02 · CENTER</div><h4>3 Circles at U-Tower</h4><p><span class="key">J</span><span class="key">G</span><span class="key">F</span> Spoof rejected, Jamming switches to DECT, DR-03 Pop-Up climbs.</p></div>
       <div class="st"><div class="n">03 · RIGHT TOP</div><h4>10/10 &amp; QoS Shedding</h4><p>100 % Reachability · Video shed to <b>0 %</b> so C2 steering holds <b>100 %</b>.</p></div>
-      <div class="st"><div class="n">04 · RIGHT BOT</div><h4>Contrastive &amp; LLM</h4><p><span class="key">⚡</span> 0.0 s vs 9.5 s · <span class="key">🎯</span> Yellow UNEXPLAINED → <span class="key">✓</span> 16-B fingerprint → Blue.</p></div>
+      <div class="st"><div class="n">04 · BOTTOM</div><h4>Attack controls</h4><p><span class="key">J</span> Jamming · <span class="key">G</span> GPS spoof · <span class="key">F</span> Node failure · Return home.</p></div>
     </div>
   </section>
 

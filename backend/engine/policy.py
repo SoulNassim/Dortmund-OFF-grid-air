@@ -44,12 +44,10 @@ class PolicyEngine:
             }
 
         has_rf_threat = jamming_active or any(
-            v.get("label") in ("jamming", "UNEXPLAINED", "coordinated_rf_gnss")
-            for v in self.active_verdicts.values()
+            v.get("label") == "jamming" for v in self.active_verdicts.values()
         )
         has_gnss_threat = spoofing_active or any(
-            v.get("label") in ("spoofing", "UNEXPLAINED", "coordinated_rf_gnss")
-            for v in self.active_verdicts.values()
+            v.get("label") == "spoofing" for v in self.active_verdicts.values()
         )
 
         if rth:

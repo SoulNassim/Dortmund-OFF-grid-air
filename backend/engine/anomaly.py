@@ -31,11 +31,8 @@ class RuleVerdict:
 class RuleBasedDetector:
     """Fixed threshold + rolling-baseline detector.
 
-    Fast on sudden step attacks, but suffers from two structural limitations:
-      1. Its rolling baseline absorbs slow-ramping attacks (like a ramping jammer)
-         until the signal crosses a deep hard floor (~9.5 s delay).
-      2. It only knows two fixed labels ("jamming" and "spoofing") and cannot
-         flag novel/coordinated profiles as unexplained or learn new threat types.
+    Fast on sudden step attacks. The rolling baseline absorbs a slow ramp
+    until the signal crosses a hard floor.
     """
 
     window_size: int = 8
